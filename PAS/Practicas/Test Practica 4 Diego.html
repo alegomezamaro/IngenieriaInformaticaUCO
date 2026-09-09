@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>httpd.conf — examen interactivo</title>
+<style>
+  :root{
+    --bg: #0c0f0a;
+    --panel: #11160d;
+    --panel-2: #161d10;
+    --line: #25301a;
+    --text: #d8e8c8;
+    --dim: #6f8a5a;
+    --amber: #c9a227;
+    --green: #7fbf4d;
+    --red: #d6553c;
+    --mono: "SF Mono","Consolas","Menlo","Courier New",monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 20% -10%, #1a2412 0%, transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family: var(--mono);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:760px;margin:0 auto;padding:28px 16px 60px;}
+
+  /* Title bar imitating a config editor window */
+  .titlebar{
+    display:flex;align-items:center;gap:8px;
+    background:#0a0d07;
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:8px 8px 0 0;
+    padding:10px 14px;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;}
+  .dot.r{background:#5e362c;}
+  .dot.y{background:#5e5328;}
+  .dot.g{background:#2c4a22;}
+  .filename{margin-left:10px;color:var(--dim);font-size:12.5px;letter-spacing:.3px;}
+
+  .editor{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:0 0 8px 8px;
+    padding:0;
+    overflow:hidden;
+  }
+  .topline{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 16px;
+    border-bottom:1px solid var(--line);
+    font-size:12px;color:var(--dim);
+  }
+  .topline b{color:var(--amber);font-weight:600;}
+
+  .progress-track{
+    height:4px;background:#1c2414;
+  }
+  .progress-fill{
+    height:100%;background:linear-gradient(90deg,var(--green),var(--amber));
+    width:0%;
+    transition:width .35s ease;
+  }
+
+  .stage{padding:24px 20px 8px;}
+
+  .lineno{color:#42531f;margin-right:12px;user-select:none;}
+
+  .block-tag{
+    display:inline-block;
+    font-size:11px;
+    color:var(--dim);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:2px 8px;
+    margin-bottom:14px;
+    letter-spacing:.5px;
+  }
+
+  .qtext{
+    font-size:16px;
+    color:#eef3e4;
+    margin:0 0 20px;
+  }
+  .qtext .lineno{font-size:13px;}
+
+  .options{display:flex;flex-direction:column;gap:10px;margin-bottom:6px;}
+  .opt{
+    display:flex;align-items:flex-start;gap:10px;
+    text-align:left;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:6px;
+    padding:12px 14px;
+    font-family:var(--mono);
+    font-size:14px;
+    cursor:pointer;
+    transition:border-color .15s, background .15s, transform .05s;
+  }
+  .opt:hover:not(:disabled){border-color:var(--dim);transform:translateX(2px);}
+  .opt:disabled{cursor:default;}
+  .opt .key{color:var(--amber);min-width:18px;}
+  .opt.correct{
+    border-color:var(--green);
+    background:#142013;
+    color:#d8f0c4;
+  }
+  .opt.correct::after{content:"  → 200 OK";color:var(--green);margin-left:auto;font-size:12px;white-space:nowrap;}
+  .opt.wrong{
+    border-color:var(--red);
+    background:#241310;
+    color:#f0d2cc;
+  }
+  .opt.wrong::after{content:"  → 403 Forbidden";color:var(--red);margin-left:auto;font-size:12px;white-space:nowrap;}
+  .opt.fadeout{opacity:.45;}
+
+  .feedback{
+    min-height:20px;
+    font-size:12.5px;
+    margin:10px 0 18px;
+    color:var(--dim);
+  }
+  .feedback.ok{color:var(--green);}
+  .feedback.bad{color:var(--red);}
+
+  .controls{
+    display:flex;justify-content:flex-end;gap:10px;
+    padding:0 20px 22px;
+  }
+  button.next{
+    font-family:var(--mono);
+    background:var(--amber);
+    color:#1b1605;
+    border:none;
+    border-radius:6px;
+    padding:10px 18px;
+    font-size:13.5px;
+    font-weight:600;
+    cursor:pointer;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s;
+  }
+  button.next.show{opacity:1;pointer-events:auto;}
+  button.next:hover{filter:brightness(1.08);}
+
+  .startwrap{padding:28px 22px 30px;}
+  .startwrap h1{
+    font-size:19px;color:#eef3e4;margin:0 0 6px;font-weight:600;
+  }
+  .startwrap p{color:var(--dim);font-size:13.5px;margin:0 0 22px;max-width:520px;}
+  .startgrid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;}
+  .pill{
+    border:1px solid var(--line);border-radius:5px;
+    padding:6px 10px;font-size:11.5px;color:var(--dim);
+  }
+  .startbtn{
+    font-family:var(--mono);
+    background:var(--green);
+    color:#0d1a07;
+    border:none;
+    border-radius:6px;
+    padding:12px 22px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .startbtn:hover{filter:brightness(1.08);}
+
+  /* Results */
+  .results{padding:30px 22px;}
+  .results h2{font-size:18px;color:#eef3e4;margin:0 0 4px;}
+  .scoreline{
+    font-size:36px;color:var(--amber);margin:10px 0 4px;font-weight:700;
+  }
+  .scoresub{color:var(--dim);font-size:12.5px;margin-bottom:24px;}
+  .statusbar{
+    display:flex;gap:18px;margin-bottom:26px;flex-wrap:wrap;
+  }
+  .stat{font-size:12px;color:var(--dim);}
+  .stat b{color:var(--text);font-size:15px;display:block;}
+  .reviewlist{display:flex;flex-direction:column;gap:14px;margin-bottom:26px;}
+  .review-item{
+    border:1px solid var(--line);border-radius:6px;padding:12px 14px;
+    background:var(--panel-2);font-size:13px;
+  }
+  .review-item .rq{color:#eef3e4;margin-bottom:8px;}
+  .review-item .ra{color:var(--red);margin-bottom:3px;}
+  .review-item .rc{color:var(--green);}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;}
+  .actions button{
+    font-family:var(--mono);
+    border-radius:6px;border:1px solid var(--line);
+    padding:10px 16px;font-size:13px;cursor:pointer;
+    background:var(--panel-2);color:var(--text);
+  }
+  .actions button.primary{
+    background:var(--amber);color:#1b1605;border:none;font-weight:600;
+  }
+  .hidden{display:none;}
+
+  footer{
+    text-align:center;color:#3d4a2c;font-size:11px;margin-top:18px;letter-spacing:.4px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    <span class="filename">/home/diego/httpd/conf/httpd.conf — examen.test</span>
+  </div>
+
+  <div class="editor">
+
+    <!-- START SCREEN -->
+    <div id="start" class="startwrap">
+      <div class="topline"><span>Apache 2.4 · Práctica 4</span><b>modo examen</b></div>
+      <h1>Listen 8080 — Configura tu repaso</h1>
+      <p>100 preguntas tipo test extraídas de la práctica de Apache: estructura de carpetas, directivas, hosts virtuales, autenticación, logs y un bloque reforzado de códigos de error HTTP. Cada fallo te enseña en el momento la respuesta correcta.</p>
+      <div class="startgrid">
+        <span class="pill">16 bloques temáticos</span>
+        <span class="pill">100 preguntas</span>
+        <span class="pill">feedback inmediato</span>
+        <span class="pill">revisión final de fallos</span>
+      </div>
+      <button class="startbtn" id="startBtn">sudo ./apachectl start</button>
+    </div>
+
+    <!-- QUIZ SCREEN -->
+    <div id="quiz" class="hidden">
+      <div class="topline">
+        <span>Pregunta <b id="qnum">1</b> / <span id="qtotal">100</span></span>
+        <b id="liveScore">0 aciertos</b>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="bar"></div></div>
+      <div class="stage">
+        <div class="block-tag" id="blockTag"># bloque</div>
+        <p class="qtext"><span class="lineno" id="lineNo">001</span><span id="qText"></span></p>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+      <div class="controls">
+        <button class="next" id="nextBtn">apachectl restart →</button>
+      </div>
+    </div>
+
+    <!-- RESULTS SCREEN -->
+    <div id="results" class="hidden results">
+      <div class="topline"><span>error_log</span><b>resumen final</b></div>
+      <h2 style="margin-top:18px;">Servidor reiniciado. Resultado del examen:</h2>
+      <div class="scoreline" id="finalScore">0%</div>
+      <div class="scoresub" id="finalSub"></div>
+      <div class="statusbar">
+        <div class="stat"><b id="statCorrect">0</b>aciertos</div>
+        <div class="stat"><b id="statWrong">0</b>fallos</div>
+        <div class="stat"><b id="statTotal">100</b>preguntas</div>
+      </div>
+      <div id="reviewWrap">
+        <div class="block-tag">tail -f error_log (tus fallos)</div>
+        <div class="reviewlist" id="reviewList"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="retryAll">Repetir las 100</button>
+        <button id="retryWrong">Repetir solo fallos</button>
+      </div>
+    </div>
+
+  </div>
+  <footer>practica-apache · diego · repaso PAS</footer>
+</div>
+
+<script>
+const QUESTIONS = [
+{b:"Estructura de carpetas",q:"¿En qué carpeta se encuentran los archivos ejecutables necesarios para ejecutar el servidor web Apache?",o:["/lib","/bin","/build","/modules"],c:1},
+{b:"Estructura de carpetas",q:"¿Qué carpeta contiene los scripts de configuración necesarios para compilar el servidor?",o:["/conf","/include","/build","/man"],c:2},
+{b:"Estructura de carpetas",q:"¿Para qué sirve la carpeta /cgi-bin?",o:["Almacenar logs","Contener programas externos de generación de contenido dinámico","Guardar iconos","Guardar manuales"],c:1},
+{b:"Estructura de carpetas",q:"¿Dónde se encuentra la copia del archivo original de configuración?",o:["/htdocs","/conf","/error","/lib"],c:1},
+{b:"Estructura de carpetas",q:"¿Qué extensión tienen los archivos de mensajes de error disponibles en varios idiomas?",o:[".html",".var",".html.var",".conf"],c:2},
+{b:"Estructura de carpetas",q:"¿Qué carpeta alberga por defecto los documentos que Apache debe servir al navegador?",o:["/htdocs","/modules","/icons","/cgi-bin"],c:0},
+{b:"Estructura de carpetas",q:"Los iconos de Apache en tamaño normal tienen un formato de:",o:["32x32 píxeles","20x22 píxeles","16x16 píxeles únicamente","64x64 píxeles"],c:1},
+{b:"Estructura de carpetas",q:"¿Dónde están los archivos de cabecera (headers) de Apache?",o:["/include","/lib","/modules","/man"],c:0},
+{b:"Estructura de carpetas",q:"¿Qué carpeta contiene los ficheros de logs de Apache?",o:["/error","/logs","/conf","/build"],c:1},
+{b:"Estructura de carpetas",q:"Los manuales del comando \"man\" se encuentran en:",o:["/manual","/man","/include","/docs"],c:1},
+{b:"Estructura de carpetas",q:"Los archivos del manual de Apache en formato HTML y varios idiomas están en:",o:["/manual","/man","/htdocs","/error"],c:0},
+{b:"Estructura de carpetas",q:"¿Qué carpeta contiene los módulos para ampliar la funcionalidad de Apache?",o:["/lib","/modules","/bin","/build"],c:1},
+
+{b:"Inicio y parada del servidor",q:"¿Qué comando se utiliza para iniciar el servidor Apache desde la carpeta httpd?",o:["sudo ./bin/apachectl run","sudo ./bin/apachectl start","sudo ./bin/apache start","sudo apachectl init"],c:1},
+{b:"Inicio y parada del servidor",q:"¿Qué comando hay que ejecutar tras modificar la configuración para que los cambios surtan efecto?",o:["apachectl reload","apachectl restart","apachectl update","apachectl refresh"],c:1},
+{b:"Inicio y parada del servidor",q:"Si se instala Apache con XAMPP, ¿cómo se controla el encendido/apagado del servidor?",o:["Por terminal únicamente","Mediante la aplicación gráfica de XAMPP","Editando httpd.conf","No se puede controlar"],c:1},
+{b:"Inicio y parada del servidor",q:"En la instalación con el script de Moodle, ¿dónde se crea la carpeta httpd?",o:["En /etc","En /var/www","En la carpeta del usuario (home)","En /usr/local"],c:2},
+
+{b:"Puerto de escucha y ServerName",q:"¿Qué puerto utiliza Apache por defecto?",o:["8080","443","80","21"],c:2},
+{b:"Puerto de escucha y ServerName",q:"¿Qué directiva se usa para definir el puerto de escucha de Apache?",o:["Port","Listen","ServerPort","Bind"],c:1},
+{b:"Puerto de escucha y ServerName",q:"¿Qué mensaje de error aparece si la directiva ServerName no está definida?",o:["Error 404","No se puede determinar el nombre del servidor (fully qualified domain name)","Error de permisos","Puerto en uso"],c:1},
+{b:"Puerto de escucha y ServerName",q:"¿Con qué herramienta se edita el archivo httpd.conf en el ejemplo de la práctica?",o:["Vim","Nano","Gedit","Notepad"],c:2},
+{b:"Puerto de escucha y ServerName",q:"Tras cambiar el puerto a 8080 y reiniciar el servidor, ¿qué URL se usa para comprobarlo?",o:["http://localhost","http://localhost:8080","http://127.0.0.1:80","http://apache:8080"],c:1},
+{b:"Puerto de escucha y ServerName",q:"¿Es obligatorio definir ServerName para que Apache funcione en el puerto 80?",o:["Sí, o no arranca","No, solo evita el mensaje de aviso al reiniciar","Sí, es obligatorio solo en HTTPS","No tiene relación con el arranque"],c:1},
+
+{b:"DocumentRoot e index.html",q:"¿Cuál es la carpeta raíz por defecto del servidor Apache?",o:["/conf","/htdocs","/cgi-bin","/error"],c:1},
+{b:"DocumentRoot e index.html",q:"Si usamos XAMPP y no existe index.html, ¿qué archivo se ejecuta por defecto?",o:["index.htm","default.html","index.php (redirige a /dashboard)","home.html"],c:2},
+
+{b:"Archivos índice (DirectoryIndex)",q:"¿Qué directiva determina qué archivo se sirve cuando el cliente solo especifica un directorio?",o:["IndexFile","DirectoryIndex","DefaultFile","RootIndex"],c:1},
+{b:"Archivos índice (DirectoryIndex)",q:"¿Dentro de qué módulo se encuentra la directiva DirectoryIndex?",o:["core_module","dir_module","alias_module","auth_module"],c:1},
+{b:"Archivos índice (DirectoryIndex)",q:"Si la directiva es \"DirectoryIndex index.htm index.html\", ¿qué archivo tiene prioridad?",o:["index.html","index.htm","Ambos por igual","Ninguno, da error"],c:1},
+{b:"Archivos índice (DirectoryIndex)",q:"¿Qué ocurre si no existe ningún archivo índice en el directorio y la opción Indexes está activada?",o:["Error 403","Error 404","Se devuelve un listado de archivos y directorios","Página en blanco"],c:2},
+
+{b:"Options, Indexes y permisos",q:"¿Qué opción dentro de la directiva \"Options\" permite mostrar el listado de un directorio sin archivo índice?",o:["FollowSymlinks","Indexes","AllowOverride","ExecCGI"],c:1},
+{b:"Options, Indexes y permisos",q:"¿Qué hace la opción \"FollowSymlinks\"?",o:["Permite mostrar enlaces simbólicos","Permite la ejecución de scripts CGI","Bloquea el listado de archivos","Activa la autenticación"],c:0},
+{b:"Options, Indexes y permisos",q:"¿Qué directiva permite el uso de un archivo .htaccess en un directorio?",o:["Require all granted","AllowOverride All","Options Indexes","AddDescription"],c:1},
+{b:"Options, Indexes y permisos",q:"¿Qué directiva añade una descripción a un archivo en el listado de directorio?",o:["AddDescription","AddDefaultCharset","DescribeFile","FileInfo"],c:0},
+{b:"Options, Indexes y permisos",q:"Si se elimina la opción \"Indexes\" de Options, ¿qué error devuelve Apache al acceder a un directorio sin índice?",o:["Error 404","Error 403 Forbidden","Error 500","Error 400"],c:1},
+{b:"Options, Indexes y permisos",q:"¿Qué directiva permite el acceso al directorio (sin la cual también daría error)?",o:["Require all granted","AllowOverride None","Deny from all","Satisfy any"],c:0},
+{b:"Options, Indexes y permisos",q:"¿Qué archivo de configuración hay que descomentar (Include) para ver las descripciones de archivos en el listado automático?",o:["httpd-vhosts.conf","httpd-autoindex.conf","httpd-mpm.conf","httpd-info.conf"],c:1},
+
+{b:"DocumentRoot personalizado",q:"¿Qué directiva define la carpeta raíz desde la que Apache sirve los documentos?",o:["ServerRoot","DocumentRoot","RootPath","Directory"],c:1},
+{b:"DocumentRoot personalizado",q:"Al cambiar el DocumentRoot, ¿qué otra directiva relacionada también hay que actualizar con la misma ruta?",o:["ServerName","Listen","Directory","ErrorLog"],c:2},
+
+{b:"Directivas User y Group",q:"¿Qué directiva especifica el identificador de usuario con el que el servidor responde a las peticiones?",o:["Group","User","ServerUser","RunAs"],c:1},
+{b:"Directivas User y Group",q:"¿Qué directiva especifica el grupo con el que el servidor atenderá las peticiones?",o:["UserGroup","Group","ServerGroup","GID"],c:1},
+{b:"Directivas User y Group",q:"Para que las directivas User y Group tengan efecto y puedan cambiar de usuario/grupo, ¿con qué usuario debe haberse iniciado Apache?",o:["www-data","root","daemon","apache"],c:1},
+{b:"Directivas User y Group",q:"Si Apache no se inicia como root, ¿qué ocurre con las directivas User/Group?",o:["Da error fatal y no arranca","Se ignoran y continúa con el usuario/grupo original que lo inició","Cambia automáticamente a \"daemon\"","Pide credenciales por terminal"],c:1},
+{b:"Directivas User y Group",q:"En el ejemplo del documento, ¿qué usuario y grupo por defecto aparecen en httpd.conf?",o:["root / root","www-data / www-data","daemon / daemon","apache / apache"],c:2},
+
+{b:"Telnet y método GET",q:"¿Qué comando se utiliza para conectarse manualmente al puerto del servidor Apache?",o:["ssh localhost 80","telnet localhost 8080","curl --connect localhost","ping localhost:80"],c:1},
+{b:"Telnet y método GET",q:"Al escribir \"GET / HTTP/1.0\" y pulsar dos veces Intro, ¿qué código HTTP se recibe si la petición es correcta?",o:["404","200 OK","500","304"],c:1},
+{b:"Telnet y método GET",q:"Si en lugar de un método válido escribimos \"HOLA\" por telnet, ¿qué código de error devuelve Apache?",o:["404","403","400 Bad Request","501"],c:2},
+{b:"Telnet y método GET",q:"¿Por qué se produce el error 400 al escribir \"HOLA\"?",o:["Porque el archivo no existe","Porque no es un método HTTP implementado en Apache","Porque el puerto está cerrado","Porque falta autenticación"],c:1},
+
+{b:"Páginas de error personalizadas",q:"¿Qué directiva se utiliza para mostrar páginas de error personalizadas?",o:["CustomError","ErrorDocument","ErrorPage","HandleError"],c:1},
+{b:"Páginas de error personalizadas",q:"Para mostrar una página personalizada en el error 404, ¿dónde debe estar ubicado el archivo .html indicado?",o:["En /conf","En /htdocs","En /error","En /logs"],c:1},
+
+{b:"Logs de Apache",q:"¿Qué archivo de log graba todas las peticiones procesadas por el servidor?",o:["error_log","access_log","httpd_pid","audit_log"],c:1},
+{b:"Logs de Apache",q:"¿Qué directiva controla la localización y contenido del access_log?",o:["ErrorLog","CustomLog","LogFormat","TransferLog"],c:1},
+{b:"Logs de Apache",q:"¿Qué archivo es el primer lugar a consultar cuando hay un problema al arrancar o ejecutar el servidor?",o:["access_log","error_log","httpd_pid","ServerLog"],c:1},
+{b:"Logs de Apache",q:"¿Qué directiva controla la localización del error_log?",o:["CustomLog","ErrorLog","LogPath","DiagnosticLog"],c:1},
+{b:"Logs de Apache",q:"¿Qué información almacena el archivo httpd_pid?",o:["Las contraseñas cifradas","El ID de proceso (PID) del servidor","Los usuarios conectados","El historial de errores 404"],c:1},
+{b:"Logs de Apache",q:"Al reiniciar el servidor, ¿qué ocurre con el PID guardado en httpd_pid?",o:["Se genera un PID completamente nuevo siempre","Se sobrescribe pero mantiene el mismo PID que tenía previamente","Se borra el archivo","Se duplica el archivo"],c:1},
+
+{b:"Redirecciones",q:"¿Qué directiva se utiliza para redirigir una URL local a una externa (p. ej. /uco a https://www.uco.es)?",o:["Alias","Redirect","Rewrite","ProxyPass"],c:1},
+{b:"Redirecciones",q:"¿Dentro de qué módulo se encuentra disponible la directiva Redirect?",o:["dir_module","alias_module","core_module","rewrite_module"],c:1},
+
+{b:"Hosts virtuales",q:"¿Qué directiva se utiliza para crear hosts virtuales en Apache?",o:["ServerAlias","VirtualHost","Listen","NameVirtualHost"],c:1},
+{b:"Hosts virtuales",q:"Para que el navegador resuelva un dominio inventado como \"miproyecto.local.com\" sin DNS, ¿qué archivo del sistema hay que editar?",o:["/etc/resolv.conf","/etc/hosts","/etc/network/interfaces","/etc/apache2/hosts"],c:1},
+{b:"Hosts virtuales",q:"Tras editar /etc/hosts, ¿es necesario reiniciar Apache para que el cambio surta efecto?",o:["Sí, siempre","No, no es necesario","Solo si se cambia el puerto","Solo en Windows"],c:1},
+{b:"Hosts virtuales",q:"¿Qué directiva dentro de VirtualHost especifica el correo del administrador del servidor?",o:["AdminEmail","ServerAdmin","ContactMail","WebMaster"],c:1},
+
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué comando se utiliza para crear el primer usuario en un archivo .htpasswd nuevo?",o:["htpasswd -b .htpasswd usuario","htpasswd -c .htpasswd usuario","htpasswd -n .htpasswd usuario","htpasswd -new usuario"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"Al añadir el segundo y tercer usuario al mismo archivo, ¿qué opción de htpasswd se debe usar (en lugar de -c)?",o:["Sin la opción -c (se omite)","-a","-x","-r"],c:0},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué ocurre si se usa la opción -c al añadir un segundo usuario?",o:["Se añade correctamente al archivo existente","Se sobrescribe/crea un archivo nuevo, perdiendo los usuarios anteriores","Da error y no hace nada","Pide confirmación antes de continuar"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Cómo se almacena la contraseña dentro del archivo .htpasswd?",o:["En texto plano","Cifrada/hasheada","En base64 sin cifrar","No se guarda, solo el usuario"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué directiva dentro de .htaccess indica la ruta del archivo de usuarios y contraseñas?",o:["AuthName","AuthUserFile","AuthType","Require"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué directiva define el texto que aparece en la ventana de inicio de sesión solicitada al usuario?",o:["AuthUserFile","AuthName","AuthType","ServerSignature"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué tipo de autenticación se utiliza en el ejemplo de la práctica?",o:["Digest","Basic","OAuth","Kerberos"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"¿Qué directiva especifica qué usuarios concretos tienen acceso al recurso protegido?",o:["AllowUsers","require user","Require all granted","AuthSpecify"],c:1},
+{b:"Autenticación .htpasswd / .htaccess",q:"Si el usuario cancela la ventana de autenticación, ¿qué código/error devuelve el servidor?",o:["403 Forbidden","401 Unauthorized","500 Internal Server Error","404 Not Found"],c:1},
+
+{b:"Instalación en OpenNebula",q:"Según la memoria de la práctica, el script de instalación de Apache, además de descargar Apache y las librerías APR, también:",o:["Configura una base de datos MySQL","Instala el compilador y otras herramientas necesarias para compilar el servidor","Instala un servidor DNS","Configura un firewall"],c:1},
+{b:"Instalación en OpenNebula",q:"¿En qué carpeta se instala Apache (carpeta httpd) según el script?",o:["En /opt","En /usr/local/apache","Dentro del directorio /home del usuario que ejecuta el script","En /var/www"],c:2},
+
+{b:"Apache con Docker",q:"¿Qué comando se utiliza para descargar la imagen oficial de Apache (httpd) en Docker?",o:["docker get httpd","docker pull httpd","docker install httpd","docker fetch httpd"],c:1},
+{b:"Apache con Docker",q:"¿Qué comando permite ver las imágenes Docker descargadas?",o:["docker ls","docker images","docker show","docker list"],c:1},
+{b:"Apache con Docker",q:"¿Qué hace la opción \"-p 80:80\" en el comando docker run?",o:["Define el nombre del contenedor","Mapea el puerto 80 del host al puerto 80 del contenedor","Indica la versión de la imagen","Limita el uso de CPU"],c:1},
+{b:"Apache con Docker",q:"Según el documento, ¿cuál de estas NO es una ventaja de Docker mencionada?",o:["Instalación sencilla de contenedores","Independencia del sistema operativo anfitrión","Las aplicaciones se programan una sola vez","Mejora la velocidad de conexión a Internet"],c:3},
+
+{b:"Errores HTTP",q:"Error HTTP 400 – Bad Request: se produce cuando...",o:["El usuario no tiene permisos","La solicitud enviada por el navegador está malformada / no respeta el protocolo HTTP","El servidor está sobrecargado","El recurso ya no existe"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 401 – Unauthorized: aparece cuando...",o:["El recurso no existe","La solicitud es correcta pero requiere autenticación que no se proporcionó o fue errónea","El método HTTP no es compatible","El servidor proxy falla"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 403 – Forbidden: significa que...",o:["El servidor no entiende la petición","La petición es correcta pero el acceso al recurso está restringido","La URL es demasiado larga","El servidor está en mantenimiento"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 404 – Not Found: suele deberse a...",o:["Una sobrecarga del servidor","Un enlace mal escrito, error en la extensión del archivo o enlace interno erróneo","Falta de autenticación","Un conflicto de versiones"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 405 – Method Not Allowed: se produce cuando...",o:["Se usa un método de petición no compatible con el recurso solicitado (p. ej. GET en vez de POST en un formulario)","Falta la contraseña","El servidor tarda demasiado en responder","La URL es muy larga"],c:0},
+{b:"Errores HTTP",q:"Error HTTP 407 – Proxy Authentication Required: es similar al error 401 pero...",o:["Ocurre en servidores DNS","Requiere que el navegador se autentique con un servidor proxy","Se relaciona con certificados SSL","Aparece solo en HTTPS"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 408 – Request Timeout: ocurre cuando...",o:["El servidor agota el tiempo de espera para la solicitud y da la conexión por finalizada","El usuario cancela la petición","Hay un conflicto de versiones","El archivo es demasiado grande"],c:0},
+{b:"Errores HTTP",q:"Error HTTP 409 – Conflict: se da cuando...",o:["El servidor no puede llevar a cabo la acción debido a un conflicto con alguna regla establecida (p. ej. control de versiones)","Falta autenticación","El recurso ya no existe","La URL es errónea"],c:0},
+{b:"Errores HTTP",q:"Error HTTP 410 – Gone: indica que...",o:["Es un fallo temporal del servidor","El recurso solicitado ya no está en el sistema y no volverá a estar disponible (no es temporal)","El servidor está sobrecargado","Falta de permisos"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 413 – Request Entity Too Large: se produce cuando...",o:["La URL es demasiado larga","El servidor rechaza la petición porque es demasiado grande según su configuración","Hay un conflicto de versiones","Falta autenticación"],c:1},
+{b:"Errores HTTP",q:"Error 414 – Request URI Too Long: puede producirse cuando...",o:["El cliente convierte por error un acceso POST en uno GET, o se entra en bucles de redirección","El servidor está caído","Falta el archivo índice","El método no está implementado"],c:0},
+{b:"Errores HTTP",q:"Por norma general, ¿qué longitud de URL suelen permitir los servidores antes de dar error 414?",o:["256 caracteres","512 caracteres","Pueden superar los 2.048 caracteres","64 caracteres"],c:2},
+{b:"Errores HTTP",q:"Error HTTP 500 – Internal Server Error: se describe como...",o:["Un error de autenticación","Un error \"comodín\" que indica un fallo que impide al servidor devolver la información, sin más detalle disponible al cliente","Un error de URL demasiado larga","Un error de método no permitido"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 501 – Not Implemented: aparece cuando...",o:["El servidor no es capaz de entender el método utilizado en la solicitud","Falta la contraseña","El recurso ha sido eliminado permanentemente","Hay un problema de proxy"],c:0},
+{b:"Errores HTTP",q:"Error HTTP 502 – Bad Gateway: se da en estructuras con varios servidores cuando...",o:["El servidor que actúa de proxy no ha obtenido respuesta de un segundo servidor que ofrece la información","El cliente envía una petición malformada","Falta autenticación","La URL es demasiado larga"],c:0},
+{b:"Errores HTTP",q:"¿Significa el error 502 que la máquina está fuera de servicio?",o:["Sí, siempre","No, solo indica que los dos servidores no se ponen de acuerdo en ese momento sobre el intercambio de información","Sí, pero solo en HTTPS","Depende del navegador"],c:1},
+{b:"Errores HTTP",q:"Error HTTP 503 – Service Unavailable: ocurre cuando...",o:["El servidor no puede responder por sobrecarga del sistema o tareas de mantenimiento","La URL no existe","Falta de permisos de usuario","El método no es compatible"],c:0},
+{b:"Errores HTTP",q:"Error HTTP 504 – Gateway Timeout: es similar al 502, pero en este caso...",o:["El servidor proxy consume el tiempo de espera asignado para recibir respuesta de un segundo servidor","El cliente cancela la conexión","Hay un conflicto de versiones","El recurso ha sido eliminado"],c:0},
+{b:"Errores HTTP",q:"Error 505 – HTTP Version Not Supported: el servidor informa de que...",o:["No soporta cookies","No está preparado para la versión del protocolo HTTP utilizada en la petición (p. ej. cliente usa 1.1 y servidor solo soporta 0.9)","No soporta JavaScript","No tiene certificado SSL"],c:1},
+{b:"Errores HTTP",q:"¿Cuál de los siguientes errores indica que el recurso solicitado nunca volverá a estar disponible (a diferencia de un fallo temporal)?",o:["408","410","503","502"],c:1},
+{b:"Errores HTTP",q:"¿Cuál de los siguientes errores está directamente relacionado con servidores proxy / puerta de enlace (gateway)?",o:["403 y 404","502 y 504","400 y 405","413 y 414"],c:1},
+{b:"Errores HTTP",q:"Si un cliente accede a un recurso protegido sin enviar credenciales válidas, ¿qué error es más probable?",o:["403, porque el recurso está prohibido sin más","401, porque el acceso requiere autenticación no proporcionada/incorrecta","Ambos son equivalentes siempre","Ninguno, daría 400"],c:1},
+{b:"Errores HTTP",q:"En el ejemplo práctico del documento, al eliminar la opción Indexes de un directorio sin archivo índice, ¿qué error concreto se observó (captura real)?",o:["404","403 Forbidden","500","400"],c:1},
+{b:"Errores HTTP",q:"¿Qué código HTTP recibimos al hacer un GET correcto por telnet a un recurso existente?",o:["201","200 OK","304","202"],c:1},
+{b:"Errores HTTP",q:"Si un servidor recibe una petición con un método HTTP no reconocido en absoluto (como escribir \"HOLA\" en lugar de un verbo HTTP), el error típico observado en la práctica fue:",o:["501 Not Implemented","400 Bad Request","405 Method Not Allowed","422 Unprocessable Entity"],c:1},
+];
+
+let order = [];
+let idx = 0;
+let score = 0;
+let wrongList = [];
+let answered = false;
+
+const $ = sel => document.querySelector(sel);
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function startQuiz(sourceList){
+  order = shuffle(sourceList.map((_,i)=>i)).map(i=>sourceList[i]);
+  idx = 0; score = 0; wrongList = [];
+  $('#start').classList.add('hidden');
+  $('#results').classList.add('hidden');
+  $('#quiz').classList.remove('hidden');
+  $('#qtotal').textContent = order.length;
+  renderQuestion();
+}
+
+function renderQuestion(){
+  answered = false;
+  const item = order[idx];
+  $('#qnum').textContent = idx+1;
+  $('#liveScore').textContent = score + ' aciertos';
+  $('#bar').style.width = ((idx)/order.length*100)+'%';
+  $('#blockTag').textContent = '# ' + item.b;
+  $('#lineNo').textContent = String(idx+1).padStart(3,'0');
+  $('#qText').textContent = item.q;
+  $('#feedback').textContent = '';
+  $('#feedback').className = 'feedback';
+  $('#nextBtn').classList.remove('show');
+
+  const optsWrap = $('#options');
+  optsWrap.innerHTML = '';
+  const letters = ['a','b','c','d'];
+  item.o.forEach((optText, i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = '<span class="key">'+letters[i]+')</span><span>'+optText+'</span>';
+    btn.addEventListener('click', ()=>selectOption(i, item, btn));
+    optsWrap.appendChild(btn);
+  });
+}
+
+function selectOption(i, item, btnEl){
+  if(answered) return;
+  answered = true;
+  const allBtns = document.querySelectorAll('#options .opt');
+  allBtns.forEach(b=>b.disabled = true);
+
+  if(i === item.c){
+    btnEl.classList.add('correct');
+    score++;
+    $('#feedback').textContent = 'Correcto. ' + item.o[item.c] + ' es la respuesta válida según la práctica.';
+    $('#feedback').className = 'feedback ok';
+  } else {
+    btnEl.classList.add('wrong');
+    allBtns[item.c].classList.add('correct');
+    wrongList.push({q:item.q, given:item.o[i], correct:item.o[item.c], block:item.b});
+    $('#feedback').textContent = 'Fallo. La respuesta correcta era: ' + item.o[item.c];
+    $('#feedback').className = 'feedback bad';
+  }
+  allBtns.forEach((b,bi)=>{ if(bi!==i && bi!==item.c) b.classList.add('fadeout'); });
+  $('#liveScore').textContent = score + ' aciertos';
+  $('#nextBtn').classList.add('show');
+}
+
+function nextQuestion(){
+  if(idx+1 >= order.length){
+    finishQuiz();
+  } else {
+    idx++;
+    renderQuestion();
+  }
+}
+
+function finishQuiz(){
+  $('#bar').style.width = '100%';
+  $('#quiz').classList.add('hidden');
+  $('#results').classList.remove('hidden');
+  const total = order.length;
+  const pct = Math.round((score/total)*100);
+  $('#finalScore').textContent = pct + '%';
+  $('#finalSub').textContent = score + ' de ' + total + ' preguntas correctas';
+  $('#statCorrect').textContent = score;
+  $('#statWrong').textContent = wrongList.length;
+  $('#statTotal').textContent = total;
+
+  const reviewWrap = $('#reviewWrap');
+  const reviewList = $('#reviewList');
+  reviewList.innerHTML = '';
+  if(wrongList.length === 0){
+    reviewWrap.classList.add('hidden');
+  } else {
+    reviewWrap.classList.remove('hidden');
+    wrongList.forEach(w=>{
+      const div = document.createElement('div');
+      div.className = 'review-item';
+      div.innerHTML =
+        '<div class="rq"># '+w.block+'<br>'+w.q+'</div>'+
+        '<div class="ra">tu respuesta: '+w.given+'</div>'+
+        '<div class="rc">correcta: '+w.correct+'</div>';
+      reviewList.appendChild(div);
+    });
+  }
+}
+
+$('#startBtn').addEventListener('click', ()=>startQuiz(QUESTIONS));
+$('#nextBtn').addEventListener('click', nextQuestion);
+$('#retryAll').addEventListener('click', ()=>startQuiz(QUESTIONS));
+$('#retryWrong').addEventListener('click', ()=>{
+  const pool = wrongList.map(w=>QUESTIONS.find(q=>q.q===w.q)).filter(Boolean);
+  if(pool.length===0){ startQuiz(QUESTIONS); return; }
+  startQuiz(pool);
+});
+</script>
+</body>
+</html>
